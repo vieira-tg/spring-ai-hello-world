@@ -1,0 +1,80 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  application:
+    name: spring-ai-hello-world
+  http:
+    clients:
+      # Evita que uma conexão "faminta" (firewall/NAT) fique pendurada para sempre.
+      connect-timeout: ${HTTP_CLIENT_CONNECT_TIMEOUT:2s}
+      # A geração pode demorar; 2 minutos é generoso para este exemplo.
+      read-timeout: ${HTTP_CLIENT_READ_TIMEOUT:120s}
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  ai:
+    model:
+      chat: ollama
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        model: ${OLLAMA_MODEL:gpt-oss:120b-cloud}
+        temperature: ${OLLAMA_TEMPERATURE:0.7}
+        keep-alive: ${OLLAMA_KEEP_ALIVE:5m}
+        num-ctx: ${OLLAMA_NUM_CTX:8192}
+      init:
+        # Mantemos o gerenciamento automático desligado para o startup ser rápido.
+        # Modelos cloud não precisam ser baixados; valide com "ollama run <modelo>".
+        pull-model-strategy: never
+
+app:
+  ai:
+    system-prompt: ${AI_SYSTEM_PROMPT:Você é um assistente útil, cordial e direto. Responda em português do Brasil, a menos que o usuário peça outro idioma. Seja conciso e não invente informações.}
+    retry:
+      # Evita esperas longas quando o Ollama está parado.
+      max-retries: ${AI_RETRY_MAX_RETRIES:2}
+      initial-delay: ${AI_RETRY_INITIAL_DELAY:500ms}
+      max-delay: ${AI_RETRY_MAX_DELAY:3s}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    display-request-duration: true
+    try-it-out-enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+    build:
+      enabled: true
+
+info:
+  app:
+    name: ${spring.application.name}
+    description: Hello World de chat com Spring AI + Ollama Cloud
+    version: '@project.version@'
+
+logging:
+  level:
+    com.example.springaihelloworld: INFO

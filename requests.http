@@ -1,0 +1,24 @@
+### Variáveis
+@baseUrl = http://localhost:8080
+
+### 1. Health check (inclui o status do Ollama)
+GET {{baseUrl}}/actuator/health
+
+### 2. Documento OpenAPI
+GET {{baseUrl}}/v3/api-docs
+
+### 3. Enviar um prompt
+POST {{baseUrl}}/api/v1/chat
+Content-Type: application/json
+
+{
+  "message": "Explique em uma frase o que é Spring AI."
+}
+
+### 4. Prompt inválido (deve retornar 400)
+POST {{baseUrl}}/api/v1/chat
+Content-Type: application/json
+
+{
+  "message": "   "
+}
