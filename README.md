@@ -5,6 +5,7 @@
 ![Spring AI](https://img.shields.io/badge/Spring_AI-2.1.0-6DB33F)
 ![Ollama](https://img.shields.io/badge/Ollama-Cloud-000000?logo=ollama&logoColor=white)
 ![Maven](https://img.shields.io/badge/Maven-3.9.16-C71A36?logo=apachemaven&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
 Este projeto é uma API REST mínima, sem interface gráfica própria, que envia prompts para um
 modelo de linguagem usando **Spring AI** e **Ollama**. O endpoint `POST /api/v1/chat` recebe uma
@@ -857,9 +858,11 @@ Ideias realistas de evolução:
 
 ## Licença
 
-Este repositório não inclui um arquivo `LICENSE`. Sem uma licença explícita, os direitos são
-reservados por padrão. Se você pretende reutilizar ou publicar o código, adicione uma licença
-adequada ao seu caso.
+Este projeto está licenciado sob a **MIT License**. Consulte o arquivo [LICENSE](LICENSE).
+
+Em resumo, você pode usar, copiar, modificar, mesclar, publicar, distribuir, sublicenciar e/ou vender
+cópias do software, desde que mantenha o aviso de copyright e a permissão em todas as cópias ou
+partes substanciais. O software é fornecido "como está", sem garantias de qualquer tipo.
 
 ## Referências
 

@@ -17,6 +17,14 @@
     <name>spring-ai-hello-world</name>
     <description>Hello World de chat com Spring AI e Ollama Cloud</description>
 
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
     <properties>
         <java.version>21</java.version>
         <spring-ai.version>2.1.0</spring-ai.version>
