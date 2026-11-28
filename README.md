@@ -795,67 +795,6 @@ O que **não** foi verificado: chamadas reais à LLM. Este ambiente não possui 
 nenhum prompt foi enviado a um modelo. Para obter uma resposta de verdade, conclua a configuração
 do Ollama descrita neste README e envie um prompt pelo Swagger ou por `curl`.
 
-## Solução de problemas
-
-| Sintoma | Causa provável | O que fazer |
-| --- | --- | --- |
-| `503` com "Não foi possível conectar ao Ollama" | Daemon parado, endereço errado ou porta diferente. | Inicie o Ollama (`ollama serve` ou o aplicativo) e confira `http://localhost:11434/api/tags`. Verifique se `OLLAMA_BASE_URL` aponta para o endereço correto. |
-| `502` com "model ... not found" | Nome do modelo errado ou modelo indisponível para a conta. | Confira se `OLLAMA_MODEL` usa o nome exato (ex.: `gpt-oss:120b-cloud`) e se sua conta tem acesso. Para modelos **locais**, rode `ollama pull <modelo>` e confira `ollama list`. |
-| `502` com mensagem de `401`, `403`, `unauthorized` ou cota | Login não feito, conta sem acesso ou quota esgotada. | Rode `ollama signin` (ou entre pelo app desktop), confira a conta/plano em <https://ollama.com/cloud> e teste `ollama run gpt-oss:20b-cloud "Olá"`. |
-| Ollama instalado, mas "não está rodando" | O aplicativo foi fechado ou o serviço não iniciou. | Windows/macOS: abra o Ollama. Linux: `sudo systemctl start ollama`. Alternativa: `ollama serve` em um terminal. |
-| `ollama serve` falha com "address already in use" | O daemon já está em execução. | Não inicie duas vezes. Teste `ollama list` ou acesse `/api/tags`. |
-| Porta 8080 em uso | Outra instância da API ou outro processo ocupa a porta. | Pare o processo anterior ou use `SERVER_PORT=8081`. Lembre de ajustar a URL do Swagger. No Windows: `netstat -ano` (procure por `:8080`). No Linux/macOS: `lsof -i :8080`. |
-| Swagger não abre (404) | URL errada, porta diferente ou aplicação não iniciou. | Use exatamente `http://localhost:8080/swagger-ui.html`; confira o log de startup e a porta configurada. |
-| Resposta demora muito | Latência do modelo cloud, fila no provedor ou prompt grande. | A chamada é síncrona e não há streaming. Teste com um prompt curto ou outro modelo. O read timeout padrão é de `120s`; ajuste `HTTP_CLIENT_READ_TIMEOUT` se necessário. |
-| `/actuator/health` DOWN, mas o chat funciona | O health check usa timeouts curtos e pode falhar em uma lentidão momentânea. | Confirme com `ollama run gpt-oss:120b-cloud "Olá"` ou acesse `/api/tags` e observe se o chat responde. Se ambos funcionam, foi falso negativo do health. |
-| `/actuator/health` UP, mas o chat falha | O daemon está acessível, porém o modelo, o login ou a cota estão com problema. | Verifique `ollama signin`, o nome em `OLLAMA_MODEL` e a mensagem em `providerMessage` no `502`. Para modelos locais, confira `ollama list`. |
-| Perguntas de acompanhamento "esquecem" o que foi dito | Comportamento esperado: a API é stateless e de turno único. | Envie o contexto necessário na própria mensagem ou implemente memória de conversa. |
-| `.\mvnw.cmd` não reconhecido no PowerShell | Falta o prefixo `.\` ou o terminal está em outra pasta. | Use `.\mvnw.cmd clean package`. Em caso de bloqueio, rode `cmd /c mvnw.cmd clean package`. No Git Bash, use `./mvnw`. |
-| Build falha no `maven-enforcer-plugin` | Java ou Maven abaixo do mínimo. | Instale o JDK 21 e confira `java -version`. O wrapper já garante o Maven 3.9.16. |
-| `400` mesmo com JSON aparentemente válido | JSON malformado, corpo ausente ou `message` em branco. | Valide o JSON, envie o campo `message` e garanta texto não vazio. |
-| `400` com `message` acima de 4000 caracteres | Limite de tamanho da requisição. | Reduza o prompt. O limite é intencional para um projeto de exemplo. |
-| `405` ao acessar o endpoint | Método HTTP diferente de `POST`. | Use `POST /api/v1/chat`; o campo `supportedMethods` na resposta confirma o método aceito. |
-| `406` ao enviar um prompt | Cabeçalho `Accept` sem `application/json`. | Envie `Accept: application/json` ou omita o cabeçalho. |
-| `415` ao enviar o corpo | `Content-Type` diferente de `application/json`. | Envie `Content-Type: application/json` e um corpo JSON válido. |
-| `502` com "Resposta inválida do provedor" | O Ollama respondeu em formato inesperado/incompleto. | Confira a versão do Ollama e teste o modelo com `ollama run`; veja `providerMessage` nos logs/resposta. |
-
-## Limitações e próximos passos
-
-Este é um projeto de exemplo, deliberadamente pequeno. Limitações atuais:
-
-- **Sem memória de conversa**: a API é stateless e de turno único. Cada requisição envia apenas a
-  mensagem atual + system prompt; perguntas de acompanhamento não lembram turnos anteriores. Não
-  há `ChatMemory`, advisor de memória, `conversationId` nem persistência.
-- **Sem streaming**: a resposta só chega ao final da geração. Não há SSE nem `Flux`.
-- **Sem ferramentas**: não há function calling, tools ou integração com APIs externas.
-- **Sem RAG**: não há vector store, embeddings nem base de conhecimento.
-- **Sem saída estruturada**: `answer` é texto livre; não há JSON schema/structured outputs.
-  Modelos cloud atualmente não suportam esse recurso, e o projeto não depende dele.
-- **Sem autenticação ou autorização**: o endpoint é aberto; também não há rate limiting nem CORS
-  configurado.
-- **Sem persistência**: nada é salvo em banco; não há auditoria de prompts/respostas.
-- **Sem Docker**: não há `Dockerfile` nem `compose.yaml`.
-- **Observabilidade limitada**: Actuator e logs, sem tracing distribuído nem métricas de negócio.
-- **Sem testes de integração reais**: os testes usam mocks e não exercitam o Ollama.
-- **Sem limite de tokens de saída**: há timeouts HTTP globais (2 s de conexão e 120 s de leitura),
-  mas não um limite de tokens específico por modelo.
-- **Sem validação antecipada do `OLLAMA_BASE_URL`**: uma URL inválida só aparece na primeira chamada
-  (ou no health check), não no startup.
-- **Sem guardrails**: não há filtro de prompt injection, moderação ou proteção de dados sensíveis.
-- **Actuator detalhado e API aberta**: o health check expõe caminho de disco e base URL, e o chat
-  não tem autenticação/rate limiting. Adequado para uso local, não para exposição pública.
-
-Ideias realistas de evolução:
-
-1. Adicionar `ChatMemory` com `MessageChatMemoryAdvisor` para conversas com contexto.
-2. Expor um endpoint com streaming SSE usando `stream()`.
-3. Registrar ferramentas com `@Tool` e habilitar function calling.
-4. Implementar RAG com `VectorStore` e uma fonte de documentos.
-5. Proteger a API com Spring Security, rate limiting e validação de tamanho por cliente.
-6. Empacotar em Docker e subir API + Ollama com `compose.yaml`.
-7. Adicionar testes de integração com Testcontainers ou um Ollama real em CI.
-8. Instrumentar com Micrometer Tracing e métricas de latência/tokens por modelo.
-
 ## Licença
 
 Este projeto está licenciado sob a **MIT License**. Consulte o arquivo [LICENSE](LICENSE).
