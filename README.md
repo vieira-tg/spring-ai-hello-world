@@ -3,7 +3,7 @@
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2.0-6DB33F?logo=springboot&logoColor=white)
 ![Spring AI](https://img.shields.io/badge/Spring_AI-2.1.0-6DB33F)
-![Ollama](https://img.shields.io/badge/Ollama-Cloud-000000?logo=ollama&logoColor=white)
+![Ollama](https://img.shields.io/badge/Ollama-local-000000?logo=ollama&logoColor=white)
 ![Maven](https://img.shields.io/badge/Maven-3.9.16-C71A36?logo=apachemaven&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
@@ -14,15 +14,14 @@ consumo de tokens, a latência e o instante da resposta. A aplicação demonstra
 os blocos básicos de uma integração com LLM em Java: `ChatClient`, DTOs com Bean Validation,
 tratamento de erros com `ProblemDetail` (RFC 9457), política de retentativa curta, health check
 do Ollama, Actuator, virtual threads e documentação OpenAPI/Swagger. O modelo padrão é
-`gpt-oss:120b-cloud`, um modelo **cloud** servido pelo Ollama Cloud — mas, como explicado abaixo,
-ele continua exigindo o Ollama instalado e em execução na sua máquina.
+`llama3.2:1b`, um modelo **local** leve (cerca de 1,3 GB) que roda na sua própria máquina, sem
+conta, sem chave de API e sem custo por token.
 
-> **PRÉ-REQUISITO: Ollama instalado e em execução.**
-> A aplicação conversa com o daemon local em `http://localhost:11434`. Sem o Ollama rodando,
-> autenticado (`ollama signin` ou login no aplicativo desktop) e com o modelo disponível para a
-> sua conta, o chat responde **503** ou **502**. O sufixo `-cloud` **não** elimina essa
-> dependência: ele apenas indica que a inferência acontece nos servidores da Ollama, e não no seu
-> hardware.
+> **PRÉ-REQUISITO: Ollama instalado e em execução, com o modelo baixado.**
+> A aplicação conversa com o daemon local em `http://localhost:11434`. Sem o Ollama rodando, o
+> chat responde **503**; com o daemon ativo mas sem o modelo baixado, responde **502**. Baixe o
+> modelo uma vez com `ollama pull llama3.2:1b` antes de usar a API. Não é preciso login nem
+> créditos: a inferência acontece no seu hardware.
 
 ## Visão geral
 
@@ -49,12 +48,13 @@ flowchart LR
     subgraph LOCAL["Sua máquina"]
         API["Spring Boot API<br/>ChatController -> ChatService -> ChatClient"]
         OLL["Daemon Ollama<br/>http://localhost:11434"]
+        MODEL["llama3.2:1b<br/>inferência local"]
     end
 
     DEV["Cliente HTTP<br/>curl, REST Client, Postman"] --> API
     SW["Swagger UI<br/>localhost:8080/swagger-ui.html"] --> API
     API -->|"HTTP :11434"| OLL
-    OLL -->|"HTTPS - conta Ollama autenticada"| CLOUD["Ollama Cloud<br/>gpt-oss:120b-cloud"]
+    OLL -->|"pesos locais"| MODEL
 ```
 
 O fluxo de uma chamada é:
@@ -65,37 +65,31 @@ O fluxo de uma chamada é:
    system prompt padrão e chamar o `ChatModel`.
 4. O `OllamaChatModel`, criado pelo starter do Spring AI, faz uma requisição HTTP ao daemon
    local do Ollama em `OLLAMA_BASE_URL`.
-5. O daemon encaminha a inferência para o Ollama Cloud quando o modelo tem o sufixo `-cloud`.
+5. O daemon carrega o modelo local (`llama3.2:1b`, baixado previamente com `ollama pull`) e faz
+   a inferência na sua própria máquina.
 6. A resposta volta pelo mesmo caminho e é convertida no DTO `ChatResponseDto`.
 
-### Por que um modelo cloud ainda exige o Ollama local?
+### Por que o Ollama local continua necessário?
 
-Esse é o ponto que mais confunde quem começa. O Spring AI não fala com a API pública do Ollama
-Cloud: o starter `spring-ai-starter-model-ollama` fala o protocolo HTTP do **daemon do Ollama**,
-que escuta em `http://localhost:11434`. O daemon funciona como um gateway:
+O Spring AI não conversa diretamente com um modelo: o starter
+`spring-ai-starter-model-ollama` fala o protocolo HTTP do **daemon do Ollama**, que escuta em
+`http://localhost:11434`. O daemon é quem carrega os pesos e executa a inferência:
 
-- Ele resolve o nome do modelo (`gpt-oss:120b-cloud`) junto ao catálogo da Ollama Cloud e
-  verifica se a sua conta tem acesso a ele. Modelos cloud **não são baixados**: o daemon apenas
-  encaminha a requisição.
-- Ele autentica a chamada com a conta obtida em `ollama signin` (ou no login do aplicativo
-  desktop) e aplica as condições e quotas do seu plano.
-- Ele encaminha os tokens para a nuvem e devolve a resposta ao Spring AI.
-
-O `gpt-oss:120b-cloud` é listado na biblioteca oficial da Ollama como um modelo cloud com 128K de
-contexto e suporte a texto/thinking: <https://ollama.com/library/gpt-oss>.
+- Na primeira chamada, ele carrega o modelo em memória; nas seguintes, reaproveita o carregamento
+  (controlado por `OLLAMA_KEEP_ALIVE`).
+- O modelo precisa existir localmente. Baixe uma vez com `ollama pull llama3.2:1b` e confirme com
+  `ollama list`.
+- A ficha oficial do modelo está em <https://ollama.com/library/llama3.2>.
 
 Consequências práticas:
 
-- **Sem o daemon rodando**, a API nem consegue iniciar a conversa: a conexão é recusada e o
-  resultado é `503 Service Unavailable`.
-- **Sem `ollama signin`**, o daemon não consegue autorizar o modelo cloud; o erro tende a virar
-  `502 Bad Gateway` com a mensagem do provedor.
-- **Com nome de modelo errado ou sem acesso/cota**, o daemon devolve um erro que a API mapeia
-  para `502`. Para modelos **locais**, também é necessário baixá-los antes com `ollama pull`.
-- **Sem internet**, o modelo cloud não funciona. Para uso offline, troque `OLLAMA_MODEL` por um
-  modelo local.
-- **GPU não é necessária** para modelos `-cloud`: o daemon apenas transporta a requisição. Os
-  pesos e o processamento ficam na nuvem.
+- **Sem o daemon rodando**, a conexão é recusada e a API responde `503 Service Unavailable`.
+- **Sem o modelo baixado**, o daemon devolve um erro que a API mapeia para `502 Bad Gateway`.
+- **Funciona offline**: depois do download, não é preciso internet para gerar respostas.
+- **CPU é suficiente** para o `llama3.2:1b`: ele foi escolhido justamente por ser leve (cerca de
+  1,3 GB e ~1 GB de RAM em uso). GPU é opcional e só acelera a geração.
+- **Não há cobrança por token nem conta necessária**. Se quiser modelos maiores ou cloud, troque
+  `OLLAMA_MODEL` (modelos `-cloud` exigem conta e créditos no Ollama Cloud).
 
 ## Pré-requisitos
 
@@ -104,9 +98,9 @@ Consequências práticas:
 | JDK 21 ou superior | `java -version` deve mostrar 21+. O `maven-enforcer-plugin` falha o build se a versão for menor. |
 | Maven | Não é preciso instalar: o Maven Wrapper (`mvnw`/`mvnw.cmd`) baixa o Maven 3.9.16 na primeira execução. Requer internet. |
 | Ollama | Instalado e em execução. Necessário para qualquer chamada real ao modelo. |
-| Conta na Ollama | Necessária para modelos com sufixo `-cloud`. Faça login com `ollama signin` ou pelo aplicativo desktop. |
+| Modelo local | `ollama pull llama3.2:1b` (uma vez, ~1,3 GB). Não exige conta nem créditos. |
 | Portas livres | `8080` para a API e `11434` para o Ollama. |
-| Internet | Necessária para modelos cloud, para a primeira build e para baixar dependências. |
+| Internet | Necessária para a primeira build, para baixar dependências e para o `ollama pull` inicial. Depois disso, o chat funciona offline. |
 
 ## Configurando o Ollama
 
@@ -159,28 +153,24 @@ for usar a API.
 
 ### Passos comuns a todos os sistemas
 
-Com o daemon em execução, faça login e faça um teste rápido:
+Com o daemon em execução, baixe o modelo e faça um teste rápido:
 
 ```bash
-ollama signin
-ollama run gpt-oss:120b-cloud "Olá"
+ollama pull llama3.2:1b
+ollama run llama3.2:1b "Olá"
 ollama list
 ```
 
 O que cada comando faz:
 
-- `ollama signin` autentica sua conta da Ollama. Em máquinas sem navegador, o comando imprime uma
-  URL para concluir o login em outro dispositivo. No Windows e no macOS, também é possível entrar
-  pelo próprio aplicativo desktop.
-- `ollama run gpt-oss:120b-cloud "Olá"` faz uma inferência de teste. Modelos `-cloud` **não
-  precisam ser baixados**: o comando já executa o modelo na nuvem. A primeira chamada pode demorar
-  mais por causa do "cold start".
-- `ollama list` mostra os modelos baixados na sua máquina. Modelos cloud não precisam aparecer
-  nessa lista; use `ollama run` para validar o acesso.
+- `ollama pull llama3.2:1b` baixa os pesos (~1,3 GB) uma única vez. Se o download for interrompido,
+  execute novamente; ele retoma de onde parou.
+- `ollama run llama3.2:1b "Olá"` faz uma inferência de teste direto pela CLI, sem passar pela API.
+  A primeira chamada após o download pode demorar mais por causa do carregamento em memória.
+- `ollama list` mostra os modelos baixados na sua máquina. O `llama3.2:1b` deve aparecer nessa lista.
 
-> **`ollama pull` e modelos cloud:** o comando `ollama pull` serve para baixar modelos **locais**.
-> Para modelos com sufixo `-cloud`, ele é desnecessário — a inferência acontece na nuvem e o
-> acesso é validado pela conta.
+> **Não é preciso `ollama signin`:** o modelo padrão é local, roda no seu hardware e não consome
+> conta, chave ou créditos. O login só seria necessário para modelos com sufixo `-cloud`.
 
 > **Atenção:** não execute `ollama serve` se o daemon já estiver rodando pelo aplicativo ou pelo
 > systemd. Nesse caso, o comando falha com "address already in use". Para checar se ele está no ar,
@@ -193,42 +183,40 @@ O modelo padrão do projeto é definido em `application.yml` e pode ser trocado 
 
 | Modelo | Tipo | Observação |
 | --- | --- | --- |
-| `gpt-oss:120b-cloud` | Cloud | Padrão do projeto. 128K de contexto, text/thinking. Latência e consumo de cota tendem a ser maiores. |
-| `gpt-oss:20b-cloud` | Cloud | Alternativa mais leve e rápida para testes do dia a dia. |
-| `llama3.2` | Local | Exemplo de modelo que roda na sua máquina. Exige download, RAM/GPU e não usa a nuvem. |
+| `llama3.2:1b` | Local | Padrão do projeto. ~1,3 GB, roda em CPU, resposta rápida. Ideal para este hello world. |
+| `gemma3:1b` | Local | Alternativa um pouco menor (~1 GB), com boa qualidade em português. |
+| `qwen2.5:0.5b` | Local | Menor ainda (~400 MB), bem rápido, mas com respostas mais simples. |
+| `llama3.2:3b` | Local | Mais qualidade (~2 GB), exige um pouco mais de RAM. |
+| `gpt-oss:120b-cloud` | Cloud | Opcional. Exige conta e créditos no Ollama Cloud; sem crédito o daemon responde 402. |
 
-A ficha oficial do modelo padrão está em <https://ollama.com/library/gpt-oss>. Para usar outro
-modelo cloud, basta executá-lo uma vez para validar o acesso:
+A ficha oficial do modelo padrão está em <https://ollama.com/library/llama3.2>. Para usar outro
+modelo local, baixe-o e ajuste `OLLAMA_MODEL`:
 
 ```bash
-ollama run gpt-oss:20b-cloud "Olá"
+ollama pull gemma3:1b
 ```
 
 ```powershell
-$env:OLLAMA_MODEL = "gpt-oss:20b-cloud"
+$env:OLLAMA_MODEL = "gemma3:1b"
 .\mvnw.cmd spring-boot:run
 ```
 
 ```bash
-OLLAMA_MODEL=gpt-oss:20b-cloud ./mvnw spring-boot:run
+OLLAMA_MODEL=gemma3:1b ./mvnw spring-boot:run
 ```
 
-Para usar um modelo local, baixe-o com `ollama pull <modelo>` e ajuste `OLLAMA_MODEL`. Nesse caso,
-a inferência roda no seu hardware, não há consumo de cota da nuvem e o download pode ser grande.
+### Se quiser voltar a usar modelos cloud
 
-### Ollama Cloud: conta, plano e quotas
+Modelos com o sufixo `-cloud` são executados nos servidores da Ollama e **exigem conta e créditos**.
+O daemon local continua sendo necessário como gateway: ele autentica com a conta obtida em
+`ollama signin` e encaminha a requisição para a nuvem. Sem crédito, a chamada falha com
+**HTTP 402 Payment Required** ("Add usage credits or subscribe"), que a API devolve como **502**
+com o texto em `providerMessage`.
 
-Modelos com o sufixo `-cloud` são executados nos servidores da Ollama. Os dois modos de uso — CLI
-ou aplicativo desktop — exigem uma conta Ollama. A disponibilidade dos modelos e as quotas
-dependem da conta/plano; consulte <https://ollama.com/cloud> e a lista de modelos cloud em
-<https://ollama.com/search?c=cloud>. Na prática:
-
-- Faça login com `ollama signin` (CLI) ou pelo aplicativo desktop antes de usar um modelo cloud.
+- Faça login com `ollama signin` (CLI) ou pelo aplicativo desktop.
 - Modelos cloud não precisam ser baixados; `ollama run <modelo>` já os executa na nuvem.
-- Erros de autenticação, indisponibilidade ou cota aparecem como falha do provedor e chegam à API
-  como **502**, com uma mensagem em `providerMessage`.
-- O texto enviado no prompt sai da sua máquina e é processado na nuvem. Evite enviar dados
-  sensíveis em um projeto de exemplo.
+- Consulte planos em <https://ollama.com/plans> e catálogo em <https://ollama.com/search?c=cloud>.
+- O texto enviado sai da sua máquina e é processado na nuvem. Evite dados sensíveis.
 
 ## Início rápido (Quick start)
 
@@ -277,13 +265,13 @@ O `clean package` também executa os testes. Para pular os testes, use `-DskipTe
 As variáveis de ambiente têm precedência sobre o `application.yml`. Exemplos:
 
 ```powershell
-$env:OLLAMA_MODEL = "gpt-oss:20b-cloud"
+$env:OLLAMA_MODEL = "gemma3:1b"
 $env:SERVER_PORT = "8081"
 .\mvnw.cmd spring-boot:run
 ```
 
 ```bash
-OLLAMA_MODEL=gpt-oss:20b-cloud SERVER_PORT=8081 ./mvnw spring-boot:run
+OLLAMA_MODEL=gemma3:1b SERVER_PORT=8081 ./mvnw spring-boot:run
 ```
 
 Se mudar `SERVER_PORT`, o Swagger passa a responder em `http://localhost:8081/swagger-ui.html`.
@@ -312,7 +300,7 @@ Exemplo ilustrativo de resposta `200 OK` (os números variam a cada chamada):
 ```json
 {
   "answer": "Spring AI é um framework do ecossistema Spring que simplifica a integração de aplicações Java com modelos de IA generativa.",
-  "model": "gpt-oss:120b-cloud",
+  "model": "llama3.2:1b",
   "usage": {
     "promptTokens": 92,
     "completionTokens": 38,
@@ -411,8 +399,8 @@ Com `management.endpoint.health.probes.enabled: true`, também estão disponíve
 
 Quando o provedor não informa o consumo, os três campos de `usage` vêm com `0`.
 
-O campo `answer` é texto livre. Este projeto não usa *structured outputs* (JSON schema); modelos
-cloud atualmente não oferecem esse recurso, e a API não depende dele.
+O campo `answer` é texto livre. Este projeto não usa *structured outputs* (JSON schema): a API
+não depende desse recurso e o modelo local é tratado apenas como gerador de texto.
 
 ### Códigos de status
 
@@ -468,7 +456,7 @@ JSON malformado ou corpo ausente:
 
 #### 502 Bad Gateway
 
-Modelo inexistente ou indisponível para a conta (exemplo ilustrativo):
+Modelo não baixado (exemplo real, com o daemon ativo e sem o `ollama pull`):
 
 ```json
 {
@@ -476,12 +464,12 @@ Modelo inexistente ou indisponível para a conta (exemplo ilustrativo):
   "status": 502,
   "detail": "O Ollama recusou ou não conseguiu processar a requisição. Confira se o modelo configurado existe e está disponível.",
   "instance": "/api/v1/chat",
-  "providerMessage": "model \"gpt-oss:120b-cloud\" not found"
+  "providerMessage": "model \"llama3.2:1b\" not found, try pulling it first"
 }
 ```
 
-O campo `providerMessage` é truncado em 500 caracteres. Falhas de login, indisponibilidade ou cota
-da Ollama Cloud também chegam por esse caminho.
+O campo `providerMessage` é truncado em 500 caracteres. Erros de modelos cloud sem crédito
+(HTTP 402) também chegam por esse caminho.
 
 Resposta vazia do provedor:
 
@@ -541,7 +529,7 @@ ambiente sobrescrevem o arquivo.
 | `HTTP_CLIENT_CONNECT_TIMEOUT` | `2s` | `spring.http.clients.connect-timeout` | Tempo máximo para abrir conexão HTTP com o Ollama. |
 | `HTTP_CLIENT_READ_TIMEOUT` | `120s` | `spring.http.clients.read-timeout` | Tempo máximo de leitura da resposta do Ollama. |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | `spring.ai.ollama.base-url` | Endereço do daemon do Ollama. Precisa incluir o esquema (`http://`). |
-| `OLLAMA_MODEL` | `gpt-oss:120b-cloud` | `spring.ai.ollama.chat.model` | Modelo usado no chat. Modelos cloud são resolvidos pela conta; modelos locais precisam estar baixados (`ollama pull`). |
+| `OLLAMA_MODEL` | `llama3.2:1b` | `spring.ai.ollama.chat.model` | Modelo usado no chat. O padrão é local e precisa ser baixado uma vez com `ollama pull llama3.2:1b`. |
 | `OLLAMA_TEMPERATURE` | `0.7` | `spring.ai.ollama.chat.temperature` | Criatividade da geração. Valores baixos deixam a resposta mais determinística. |
 | `OLLAMA_KEEP_ALIVE` | `5m` | `spring.ai.ollama.chat.keep-alive` | Por quanto tempo o modelo permanece carregado. Relevante para modelos locais. |
 | `OLLAMA_NUM_CTX` | `8192` | `spring.ai.ollama.chat.num-ctx` | Tamanho da janela de contexto, em tokens. Valores maiores consomem mais memória em modelos locais. |
@@ -557,8 +545,8 @@ Observações:
   ambiente têm precedência sobre o `application.yml`.
 - O system prompt padrão pede respostas em português do Brasil, de forma concisa e sem invenções.
 - `spring.ai.ollama.init.pull-model-strategy` está como `never`: a aplicação **não** baixa modelos
-  no startup. Modelos cloud não precisam de download; modelos locais devem ser baixados
-  manualmente com `ollama pull <modelo>`.
+  no startup. Baixe o modelo manualmente com `ollama pull llama3.2:1b` antes de iniciar a API;
+  isso evita surpresas (e um download grande) durante o boot.
 - Os timeouts HTTP evitam que uma conexão fique pendurada indefinidamente. O read timeout de
   `120s` é generoso porque a geração de texto pode demorar; ajuste conforme o modelo usado.
 
@@ -785,15 +773,19 @@ O que foi verificado:
 
 - `.\mvnw.cmd clean verify` compila o projeto e executa os **13 testes** com sucesso, sem o Ollama
   instalado.
+- **Chamada real ao modelo:** com `ollama pull llama3.2:1b` e a API rodando, `POST /api/v1/chat`
+  respondeu **200** com `model: "llama3.2:1b"`, texto gerado em português, contagem de tokens
+  (`promptTokens`, `completionTokens`, `totalTokens`) e latência registrada no log da aplicação.
 - O caminho de indisponibilidade foi exercitado com o Ollama parado: `POST /api/v1/chat` responde
   **503** com o `ProblemDetail` "Ollama indisponível" mostrado acima, em cerca de 2 s.
 - `/actuator/health` responde **503** com o componente `ollama` em `DOWN` nesse cenário.
 - Os caminhos `404` (rota inexistente), `405` (método errado), `406` (`Accept` inválido) e `415`
   (`Content-Type` inválido) foram exercitados com o jar empacotado e retornam `ProblemDetail`.
 
-O que **não** foi verificado: chamadas reais à LLM. Este ambiente não possui Ollama instalado, e
-nenhum prompt foi enviado a um modelo. Para obter uma resposta de verdade, conclua a configuração
-do Ollama descrita neste README e envie um prompt pelo Swagger ou por `curl`.
+O que **não** foi verificado: chamadas a modelos cloud. Neste ambiente a conta Ollama Cloud
+respondeu **402 Payment Required** (sem créditos), por isso o projeto passou a usar por padrão o
+modelo local `llama3.2:1b`. Para usar cloud, adicione créditos em <https://ollama.com/plans> e
+defina `OLLAMA_MODEL=gpt-oss:20b-cloud`.
 
 ## Licença
 
@@ -809,9 +801,9 @@ partes substanciais. O software é fornecido "como está", sem garantias de qual
 - Spring Boot — documentação oficial: <https://docs.spring.io/spring-boot/>
 - Ollama — documentação: <https://docs.ollama.com/>
 - Ollama — repositório e documentação: <https://github.com/ollama/ollama>
-- Ollama Cloud: <https://ollama.com/cloud>
-- Ollama — modelos cloud: <https://ollama.com/search?c=cloud>
-- Ollama — ficha do `gpt-oss` (128K, text/thinking): <https://ollama.com/library/gpt-oss>
+- Ollama — biblioteca de modelos: <https://ollama.com/library>
+- Ollama — ficha do `llama3.2` (1B, 3B e variantes): <https://ollama.com/library/llama3.2>
+- Ollama Cloud (opcional, exige créditos): <https://ollama.com/cloud>
 - Download do Ollama: <https://ollama.com/download>
 - springdoc-openapi: <https://springdoc.org/>
 - RFC 9457 — Problem Details for HTTP APIs: <https://www.rfc-editor.org/rfc/rfc9457>

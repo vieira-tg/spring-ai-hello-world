@@ -36,12 +36,12 @@ class ChatServiceTest {
 
         ChatService service = new ChatService(
                 org.springframework.ai.chat.client.ChatClient.builder(this.chatModel).build(),
-                "gpt-oss:120b-cloud");
+                "llama3.2:1b");
 
         ChatResponseDto response = service.chat("O que é Spring AI?");
 
         assertThat(response.answer()).isEqualTo("Spring AI simplifica o uso de LLMs em Java.");
-        assertThat(response.model()).isEqualTo("gpt-oss:120b-cloud");
+        assertThat(response.model()).isEqualTo("llama3.2:1b");
         assertThat(response.usage().promptTokens()).isEqualTo(12);
         assertThat(response.usage().completionTokens()).isEqualTo(8);
         assertThat(response.usage().totalTokens()).isEqualTo(20);

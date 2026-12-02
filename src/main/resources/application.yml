@@ -25,13 +25,13 @@ spring:
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
-        model: ${OLLAMA_MODEL:gpt-oss:120b-cloud}
+        model: ${OLLAMA_MODEL:llama3.2:1b}
         temperature: ${OLLAMA_TEMPERATURE:0.7}
         keep-alive: ${OLLAMA_KEEP_ALIVE:5m}
         num-ctx: ${OLLAMA_NUM_CTX:8192}
       init:
         # Mantemos o gerenciamento automático desligado para o startup ser rápido.
-        # Modelos cloud não precisam ser baixados; valide com "ollama run <modelo>".
+        # O modelo local é baixado uma vez com "ollama pull llama3.2:1b".
         pull-model-strategy: never
 
 app:
@@ -72,7 +72,7 @@ management:
 info:
   app:
     name: ${spring.application.name}
-    description: Hello World de chat com Spring AI + Ollama Cloud
+    description: Hello World de chat com Spring AI + Ollama
     version: '@project.version@'
 
 logging:

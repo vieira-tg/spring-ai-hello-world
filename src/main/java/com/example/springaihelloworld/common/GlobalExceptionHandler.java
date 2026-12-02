@@ -27,10 +27,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Converte exceções em respostas {@link ProblemDetail} (RFC 9457), com mensagens
- * claras para os erros mais comuns ao usar o Ollama.
- */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 

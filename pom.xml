@@ -15,7 +15,7 @@
     <artifactId>spring-ai-hello-world</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>spring-ai-hello-world</name>
-    <description>Hello World de chat com Spring AI e Ollama Cloud</description>
+    <description>Hello World de chat com Spring AI e Ollama</description>
 
     <licenses>
         <license>

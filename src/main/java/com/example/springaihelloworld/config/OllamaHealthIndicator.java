@@ -9,12 +9,6 @@ import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 
-/**
- * Expõe no Actuator se o Ollama está acessível em {@code /actuator/health}.
- *
- * <p>É útil porque o Ollama é uma dependência externa obrigatória: se ele estiver
- * parado, o health check fica {@code DOWN} e a API responde 503 nas chamadas de chat.</p>
- */
 @Component
 public class OllamaHealthIndicator implements HealthIndicator {
 

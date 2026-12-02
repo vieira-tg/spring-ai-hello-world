@@ -16,10 +16,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Endpoint HTTP de chat. A aplicação não possui interface gráfica própria: os prompts
- * podem ser enviados pelo Swagger UI, por curl ou por qualquer cliente HTTP.
- */
 @RestController
 @RequestMapping(path = "/api/v1/chat", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Chat", description = "Envio de prompts para a LLM configurada no Ollama")

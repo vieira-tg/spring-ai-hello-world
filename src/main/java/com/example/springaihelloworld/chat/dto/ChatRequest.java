@@ -4,11 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/**
- * Corpo da requisição de chat.
- *
- * @param message prompt que será enviado à LLM
- */
 @Schema(name = "ChatRequest", description = "Prompt enviado para a LLM")
 public record ChatRequest(
 

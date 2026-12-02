@@ -14,15 +14,6 @@ import org.springframework.web.client.ResourceAccessException;
 
 import java.time.Duration;
 
-/**
- * Política de retry usada pelo Spring AI nas chamadas ao Ollama.
- *
- * <p>O template padrão do Spring AI faz até 10 retentativas (11 tentativas no total)
- * com backoff exponencial, o que pode deixar a requisição HTTP presa por vários minutos
- * quando o Ollama está parado. Aqui usamos uma política curta e configurável: o objetivo
- * de um hello world é falhar rápido e devolver um erro claro (HTTP 503), não ficar em
- * retry infinito.</p>
- */
 @Configuration(proxyBeanMethods = false)
 public class OllamaRetryConfig {
 

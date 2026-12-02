@@ -13,13 +13,6 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 
-/**
- * Orquestra a chamada ao modelo de chat.
- *
- * <p>A lógica é intencionalmente pequena: o {@link ChatClient} monta o prompt com o
- * system prompt padrão, envia ao Ollama e devolve a resposta. A camada de serviço
- * apenas valida o resultado e monta os metadados expostos pela API.</p>
- */
 @Service
 public class ChatService {
 
@@ -29,18 +22,11 @@ public class ChatService {
     private final String model;
 
     public ChatService(ChatClient chatClient,
-                       @Value("${spring.ai.ollama.chat.model:gpt-oss:120b-cloud}") String model) {
+                       @Value("${spring.ai.ollama.chat.model:llama3.2:1b}") String model) {
         this.chatClient = chatClient;
         this.model = model;
     }
 
-    /**
-     * Envia um prompt para a LLM e retorna a resposta com metadados de execução.
-     *
-     * @param message prompt do usuário
-     * @return resposta gerada, modelo, consumo de tokens e latência
-     * @throws AiResponseException quando o modelo não retorna conteúdo
-     */
     public ChatResponseDto chat(String message) {
         long startedAt = System.nanoTime();
         log.debug("Enviando prompt para o modelo '{}' ({} caracteres)", model, message.length());

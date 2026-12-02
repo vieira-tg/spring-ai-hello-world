@@ -39,7 +39,7 @@ class ChatControllerTest {
         when(this.chatService.chat("O que é Spring AI?"))
                 .thenReturn(new ChatResponseDto(
                         "É um framework para integrar LLMs a aplicações Java.",
-                        "gpt-oss:120b-cloud",
+                        "llama3.2:1b",
                         new TokenUsageDto(10, 20, 30),
                         1500,
                         Instant.parse("2026-11-28T12:00:00Z")));
@@ -51,7 +51,7 @@ class ChatControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer").value("É um framework para integrar LLMs a aplicações Java."))
-                .andExpect(jsonPath("$.model").value("gpt-oss:120b-cloud"))
+                .andExpect(jsonPath("$.model").value("llama3.2:1b"))
                 .andExpect(jsonPath("$.usage.totalTokens").value(30))
                 .andExpect(jsonPath("$.latencyMs").value(1500))
                 .andExpect(jsonPath("$.answeredAt").value("2026-11-28T12:00:00Z"));
