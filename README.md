@@ -96,30 +96,16 @@ Consequências práticas:
 | Item | Observação |
 | --- | --- |
 | JDK 21 ou superior | `java -version` deve mostrar 21+. O `maven-enforcer-plugin` falha o build se a versão for menor. |
-| Maven | Não é preciso instalar: o Maven Wrapper (`mvnw`/`mvnw.cmd`) baixa o Maven 3.9.16 na primeira execução. Requer internet. |
+| Maven | Não é preciso instalar: o Maven Wrapper (`mvnw`/`mvnw.cmd`) baixa o Maven 3.9.16 na primeira execução. Requer internet. No Linux, se aparecer `Permission denied` ao rodar `./mvnw`, restaure a permissão com `chmod +x mvnw`. |
 | Ollama | Instalado e em execução. Necessário para qualquer chamada real ao modelo. |
 | Modelo local | `ollama pull llama3.2:1b` (uma vez, ~1,3 GB). Não exige conta nem créditos. |
-| Portas livres | `8080` para a API e `11434` para o Ollama. |
+| Portas livres | `8080` para a API e `11434` para o Ollama. Se a `8080` já estiver ocupada por outro serviço, suba com `SERVER_PORT=8081` em vez de parar o serviço alheio. |
 | Internet | Necessária para a primeira build, para baixar dependências e para o `ollama pull` inicial. Depois disso, o chat funciona offline. |
 
 ## Configurando o Ollama
 
 A instalação é feita uma única vez. Depois, o daemon precisa estar em execução sempre que você
 for usar a API.
-
-### Windows
-
-1. Baixe o instalador em <https://ollama.com/download> e execute `OllamaSetup.exe`.
-2. Após instalar, o Ollama inicia em segundo plano e fica disponível na bandeja do sistema.
-   Verifique se o endereço <http://localhost:11434> responde.
-3. Abra um **novo** terminal (para carregar o `PATH`) e confira:
-
-   ```powershell
-   ollama --version
-   ```
-
-4. Se o comando não for reconhecido, feche e abra o terminal novamente. Se o daemon não estiver
-   rodando, execute `ollama serve` em um terminal dedicado e mantenha-o aberto.
 
 ### Linux
 
@@ -138,6 +124,25 @@ for usar a API.
 
 3. Se o serviço não estiver ativo, inicie com `sudo systemctl start ollama`. Em ambientes sem
    systemd, rode `ollama serve` em um terminal.
+
+> Se o Ollama já estiver instalado por usuário (por exemplo, `~/.local/bin/ollama`), não é
+> preciso `sudo` nem reinstalar: garanta apenas que `~/.local/bin` esteja no `PATH`
+> (`export PATH="$HOME/.local/bin:$PATH"`) e que o daemon esteja rodando
+> (`curl http://localhost:11434/api/tags`). Foi assim que a validação no Linux foi feita.
+
+### Windows
+
+1. Baixe o instalador em <https://ollama.com/download> e execute `OllamaSetup.exe`.
+2. Após instalar, o Ollama inicia em segundo plano e fica disponível na bandeja do sistema.
+   Verifique se o endereço <http://localhost:11434> responde.
+3. Abra um **novo** terminal (para carregar o `PATH`) e confira:
+
+   ```powershell
+   ollama --version
+   ```
+
+4. Se o comando não for reconhecido, feche e abra o terminal novamente. Se o daemon não estiver
+   rodando, execute `ollama serve` em um terminal dedicado e mantenha-o aberto.
 
 ### macOS
 
@@ -196,13 +201,13 @@ modelo local, baixe-o e ajuste `OLLAMA_MODEL`:
 ollama pull gemma3:1b
 ```
 
+```bash
+OLLAMA_MODEL=gemma3:1b ./mvnw spring-boot:run
+```
+
 ```powershell
 $env:OLLAMA_MODEL = "gemma3:1b"
 .\mvnw.cmd spring-boot:run
-```
-
-```bash
-OLLAMA_MODEL=gemma3:1b ./mvnw spring-boot:run
 ```
 
 ### Se quiser voltar a usar modelos cloud
@@ -222,19 +227,26 @@ com o texto em `providerMessage`.
 
 ### Opção 1: rodando com o Maven Wrapper
 
-Clone o repositório (ou baixe o ZIP) e entre na pasta do projeto. No Windows (PowerShell ou cmd):
+Clone o repositório (ou baixe o ZIP) e entre na pasta do projeto:
+
+```bash
+cd spring-ai-hello-world
+./mvnw spring-boot:run
+```
+
+No Windows (PowerShell ou cmd):
 
 ```powershell
 cd spring-ai-hello-world
 .\mvnw.cmd spring-boot:run
 ```
 
-No Linux ou macOS:
-
-```bash
-cd spring-ai-hello-world
-./mvnw spring-boot:run
-```
+> **Linux com o projeto em disco externo/NTFS ou caminho com espaços:** entre na pasta com
+> aspas, por exemplo `cd "/caminho/com espaços/spring-ai-hello-world"`. O projeto funciona
+> assim, mas um filesystem nativo Linux (ext4 etc.) é preferível para build e IDE: ele
+> preserva permissões executáveis de verdade, é mais rápido e evita diferenças de caixa
+> de nomes. Em NTFS, o Git não consegue representar o bit executável localmente
+> (`core.filemode=false`); por isso o `mvnw` é mantido como executável no índice do Git.
 
 Quando o log mostrar que a aplicação iniciou na porta 8080, abra:
 
@@ -248,14 +260,14 @@ Expanda `POST /api/v1/chat`, clique em **Try it out**, envie um prompt e clique 
 
 Pare a instância anterior (as duas opções usam a porta 8080) e execute:
 
-```powershell
-.\mvnw.cmd clean package
-java -jar target\spring-ai-hello-world-0.0.1-SNAPSHOT.jar
-```
-
 ```bash
 ./mvnw clean package
 java -jar target/spring-ai-hello-world-0.0.1-SNAPSHOT.jar
+```
+
+```powershell
+.\mvnw.cmd clean package
+java -jar target\spring-ai-hello-world-0.0.1-SNAPSHOT.jar
 ```
 
 O `clean package` também executa os testes. Para pular os testes, use `-DskipTests`.
@@ -264,14 +276,14 @@ O `clean package` também executa os testes. Para pular os testes, use `-DskipTe
 
 As variáveis de ambiente têm precedência sobre o `application.yml`. Exemplos:
 
+```bash
+OLLAMA_MODEL=gemma3:1b SERVER_PORT=8081 ./mvnw spring-boot:run
+```
+
 ```powershell
 $env:OLLAMA_MODEL = "gemma3:1b"
 $env:SERVER_PORT = "8081"
 .\mvnw.cmd spring-boot:run
-```
-
-```bash
-OLLAMA_MODEL=gemma3:1b SERVER_PORT=8081 ./mvnw spring-boot:run
 ```
 
 Se mudar `SERVER_PORT`, o Swagger passa a responder em `http://localhost:8081/swagger-ui.html`.
@@ -715,15 +727,19 @@ garante que o chat funcione; e `health DOWN` pode ocorrer por uma lentidão mome
 
 Execute na raiz do projeto:
 
-```powershell
-.\mvnw.cmd test
-```
-
 ```bash
 ./mvnw test
 ```
 
+```powershell
+.\mvnw.cmd test
+```
+
 Para rodar uma classe específica:
+
+```bash
+./mvnw test -Dtest=ChatControllerTest
+```
 
 ```powershell
 .\mvnw.cmd test -Dtest=ChatControllerTest
@@ -743,24 +759,32 @@ dependências.
 
 ## Build, empacotamento e execução
 
-```powershell
-.\mvnw.cmd clean package
-java -jar target\spring-ai-hello-world-0.0.1-SNAPSHOT.jar
-```
-
 ```bash
 ./mvnw clean package
 java -jar target/spring-ai-hello-world-0.0.1-SNAPSHOT.jar
 ```
 
+```powershell
+.\mvnw.cmd clean package
+java -jar target\spring-ai-hello-world-0.0.1-SNAPSHOT.jar
+```
+
 O `package` gera um jar executável do Spring Boot em
 `target/spring-ai-hello-world-0.0.1-SNAPSHOT.jar`. Para pular os testes:
+
+```bash
+./mvnw clean package -DskipTests
+```
 
 ```powershell
 .\mvnw.cmd clean package -DskipTests
 ```
 
 Para subir em outra porta sem recompilar:
+
+```bash
+SERVER_PORT=8081 java -jar target/spring-ai-hello-world-0.0.1-SNAPSHOT.jar
+```
 
 ```powershell
 $env:SERVER_PORT = "8081"
@@ -769,7 +793,34 @@ java -jar target\spring-ai-hello-world-0.0.1-SNAPSHOT.jar
 
 ## Validação deste projeto
 
-O que foi verificado:
+### Linux — Ubuntu 26.04.1 LTS (2026-12-06)
+
+Ambiente refeito do zero após sair do Windows, sem `sudo`:
+
+- `./mvnw clean verify` compilou o projeto e executou os **13 testes** com sucesso
+  (`BUILD SUCCESS`): JDK 21.0.13.1 do Ubuntu, Maven Wrapper 3.9.16, sem o Ollama para os
+  testes unitários (o `ChatModel` é mockado). A primeira build baixou dependências que
+  faltavam no cache local.
+- Artefatos do Windows removidos e recriados no Linux: `target/` apagado e reconstruído;
+  `.idea/` recriada sem o JDK `graalvm-jdk-ea-26` e sem o `workspace.xml` com o caminho
+  Windows (`H:/...`) — ao abrir o projeto na IDE, selecione o JDK 21 local ao importar o
+  `pom.xml`; `mvnw` mantido executável no Git (modo `100755`).
+- **Smoke test real na porta 8081:** como a `8080` da máquina de validação já estava ocupada
+  por outro serviço (não foi parado nem alterado), a API subiu com `SERVER_PORT=8081` e o
+  Ollama já instalado por usuário (`~/.local/bin/ollama`, versão 0.40.21, modelo
+  `llama3.2:1b` já baixado, sem `sudo`). Resultados: `GET /actuator/health` → **200 `UP`**
+  com o componente `ollama` `UP`; `GET /v3/api-docs` → **200**; `GET /swagger-ui.html` →
+  **302**; `POST /api/v1/chat` válido → **200** com `model: "llama3.2:1b"` e
+  `usage` (`promptTokens: 81`, `completionTokens: 55`, `totalTokens: 136`); prompt em branco
+  → **400**; rota inexistente → **404**.
+- Os tempos dessa validação (build e startup lentos, geração de ~32 s) **não são
+  referência de desempenho**: o projeto estava em disco NTFS externo, com caminho contendo
+  espaços, e havia outra inferência/build concorrendo na máquina. Num filesystem nativo
+  Linux o mesmo projeto deve iniciar e compilar bem mais rápido.
+
+### Windows — validação anterior
+
+O que foi verificado originalmente no Windows:
 
 - `.\mvnw.cmd clean verify` compila o projeto e executa os **13 testes** com sucesso, sem o Ollama
   instalado.
